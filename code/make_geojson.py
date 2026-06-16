@@ -1,11 +1,10 @@
 import pandas as pd
 import geopandas as gpd
-from shapely.affinity import translate
+from shapely.affinity import translate, rotate
 
 from bhume import load, write_predictions
 
-village = load(r"D:\bhumi\Vadnerbhairav")
-
+village = load(r"D:\bhumi\Malatavadi")
 opt = pd.read_csv("optimizer_results.csv")
 
 rows = []
@@ -19,8 +18,14 @@ for _, r in opt.iterrows():
 
     geom = village.plots.loc[pn, "geometry"]
 
-    shifted = translate(
+    rotated = rotate(
         geom,
+        float(r["angle"]),
+        origin="centroid"
+    )
+
+    shifted = translate(
+        rotated,
         xoff=float(r["dx"]) / 111320,
         yoff=float(r["dy"]) / 111320
     )
@@ -29,11 +34,18 @@ for _, r in opt.iterrows():
         "plot_number": pn,
         "status": r["status"],
         "confidence": float(r["confidence"]),
-        "method_note": f"boundary_optimizer score={r['score']}",
+        "method_note": (
+            f"boundary_optimizer "
+            f"score={r['score']} "
+            f"angle={r['angle']}"
+        ),
         "geometry": shifted
     })
 
-preds = gpd.GeoDataFrame(rows, crs="EPSG:4326")
+preds = gpd.GeoDataFrame(
+    rows,
+    crs="EPSG:4326"
+)
 
 write_predictions(
     "optimized_predictions.geojson",
